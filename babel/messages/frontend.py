@@ -339,6 +339,8 @@ class ExtractMessages(CommandMixin):
          'header comment for the catalog'),
         ('last-translator=', None,
          'set the name and email of the last translator in output'),
+        ('ignore-pot-creation-date', None,
+         'keep the existing POT-Creation-Date from the output file, if present'),
     ]  # fmt: skip
     boolean_options = [
         'no-default-keywords',
@@ -348,6 +350,7 @@ class ExtractMessages(CommandMixin):
         'sort-output',
         'sort-by-file',
         'strip-comments',
+        'ignore-pot-creation-date',
     ]
     as_args = 'input-paths'
     multiple_value_options = (
@@ -391,6 +394,7 @@ class ExtractMessages(CommandMixin):
         self.ignore_dirs = None
         self.header_comment = None
         self.last_translator = None
+        self.ignore_pot_creation_date = False
 
     def finalize_options(self):
         if self.input_dirs:
@@ -488,6 +492,13 @@ class ExtractMessages(CommandMixin):
 
     def run(self):
         mappings = self._get_mappings()
+
+        creation_date = None
+        if self.ignore_pot_creation_date and os.path.exists(self.output_file):
+            with open(self.output_file, 'rb') as existing_file:
+                existing_catalog = read_po(existing_file)
+                creation_date = existing_catalog.creation_date
+
         with open(self.output_file, 'wb') as outfile:
             catalog = Catalog(
                 project=self.project,
@@ -497,6 +508,7 @@ class ExtractMessages(CommandMixin):
                 charset=self.charset,
                 header_comment=(self.header_comment or DEFAULT_HEADER),
                 last_translator=self.last_translator,
+                creation_date=creation_date,
             )
 
             for path, method_map, options_map in mappings:

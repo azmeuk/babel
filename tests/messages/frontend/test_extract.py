@@ -281,3 +281,67 @@ msgstr[1] ""
 
 """
     assert expected_content == pot_file.read_text()
+
+
+@freeze_time("1994-11-11")
+def test_extraction_ignore_pot_creation_date_preserves_existing_date(extract_cmd, pot_file):
+    """When --ignore-pot-creation-date is used, the existing POT-Creation-Date is preserved."""
+    extract_cmd.output_file = pot_file
+    extract_cmd.omit_header = False
+    extract_cmd.finalize_options()
+    extract_cmd.run()
+
+    with pot_file.open('rb') as f:
+        first_catalog = read_po(f)
+    original_creation_date = first_catalog.creation_date
+
+    with freeze_time("2024-12-25"):
+        extract_cmd2 = frontend.ExtractMessages(extract_cmd.distribution)
+        extract_cmd2.initialize_options()
+        extract_cmd2.output_file = pot_file
+        extract_cmd2.ignore_pot_creation_date = True
+        extract_cmd2.finalize_options()
+        extract_cmd2.run()
+
+    with pot_file.open('rb') as f:
+        second_catalog = read_po(f)
+
+    assert second_catalog.creation_date == original_creation_date
+
+
+@freeze_time("1994-11-11")
+def test_extraction_without_ignore_pot_creation_date_updates_date(extract_cmd, pot_file):
+    """Without --ignore-pot-creation-date, the POT-Creation-Date is updated."""
+    extract_cmd.output_file = pot_file
+    extract_cmd.finalize_options()
+    extract_cmd.run()
+
+    with pot_file.open('rb') as f:
+        first_catalog = read_po(f)
+    original_creation_date = first_catalog.creation_date
+
+    with freeze_time("2024-12-25"):
+        extract_cmd2 = frontend.ExtractMessages(extract_cmd.distribution)
+        extract_cmd2.initialize_options()
+        extract_cmd2.output_file = pot_file
+        extract_cmd2.ignore_pot_creation_date = False
+        extract_cmd2.finalize_options()
+        extract_cmd2.run()
+
+    with pot_file.open('rb') as f:
+        second_catalog = read_po(f)
+
+    assert second_catalog.creation_date != original_creation_date
+
+
+def test_extraction_ignore_pot_creation_date_with_no_existing_file(extract_cmd, pot_file):
+    """When --ignore-pot-creation-date is used but file doesn't exist, use current date."""
+    extract_cmd.output_file = pot_file
+    extract_cmd.ignore_pot_creation_date = True
+    extract_cmd.finalize_options()
+    extract_cmd.run()
+
+    with pot_file.open('rb') as f:
+        catalog = read_po(f)
+
+    assert catalog.creation_date is not None
